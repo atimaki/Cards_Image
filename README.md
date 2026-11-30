@@ -52,7 +52,7 @@ született, mint a korábbi eredmény.
 Az első próbálkozás (`cards.ipynb`) nem érte el a pontozásban szereplő 0,85-ös és 0,90-es F1-küszöböt, ezért a
 feladatot a `Beadando.docx` szempontjai szerint **újra, nulláról** elkészítettem egy új notebookban. A `cards.ipynb` változatlan,
 az új megoldás a **`cards_v2.ipynb`** fájlban van, a futtatás eredményeivel (kimeneteivel) együtt. A készítéshez nagy nyelvi
-modellt használtam (GitHub Copilot, Fusion Standard: GPT-6.1 Terra).
+modellt használtam (GitHub Copilot, Claude Sonnet 5.5).
 
 ## Eredmény
 
