@@ -61,7 +61,7 @@ STATUS  : TRANSFER LEARNING PRESENT — NOT VALID FOR THE FINAL SUBMISSION
 
 > [!WARNING]
 > **A második futás eredménye technikailag erős, de a végleges beadandó feltételének nem felel meg.**
-> A fő modell ImageNeten előtanított EfficientNet-B0 súlyokkal indult. A következő változatnak véletlen inicializációból kell tanulnia, előtanított törzs vagy külső modell nélkül.
+> A fő modell ImageNeten előtanított EfficientNet-B0 súlyokkal indult.
 
 ## Terminálállapot
 
