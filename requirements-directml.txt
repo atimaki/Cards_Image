@@ -1,0 +1,11 @@
+torch-directml==0.2.5.dev240914
+numpy
+pandas
+matplotlib
+seaborn
+scikit-learn
+opencv-python
+pillow
+ipykernel
+nbformat
+nbclient

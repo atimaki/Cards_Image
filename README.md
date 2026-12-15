@@ -46,57 +46,293 @@ Ez a futtatás a két, eltérő címkéjű bitazonos tanítóképet még nem zá
 született, mint a korábbi eredmény.
 
 ***
+```text
+██████╗  █████╗ ██████╗ ██████╗ ███████╗
+██╔════╝ ██╔══██╗██╔══██╗██╔══██╗██╔════╝
+██║      ███████║██████╔╝██║  ██║███████╗
+██║      ██╔══██║██╔══██╗██║  ██║╚════██║
+╚██████╗ ██║  ██║██║  ██║██████╔╝███████║
+ ╚═════╝ ╚═╝  ╚═╝╚══╝  ╚═╝╚═════╝ ╚══════╝
 
-# Új, tiszta próbálkozás: `cards_v2.ipynb`
+CARD RECOGNITION EXPERIMENT // SECOND RUN
+SESSION : SAVED IN cards_v2.ipynb
+STATUS  : TRANSFER LEARNING PRESENT — NOT VALID FOR THE FINAL SUBMISSION
+```
 
-Az első próbálkozás (`cards.ipynb`) nem érte el a pontozásban szereplő 0,85-ös és 0,90-es F1-küszöböt, ezért a
-feladatot a `Beadando.docx` szempontjai szerint **újra, nulláról** elkészítettem egy új notebookban. A `cards.ipynb` változatlan,
-az új megoldás a **`cards_v2.ipynb`** fájlban van, a futtatás eredményeivel (kimeneteivel) együtt. A készítéshez nagy nyelvi
-modellt használtam (GitHub Copilot, Fusion Standard: GPT-6.1 Terra).
+> [!WARNING]
+> **A második futás eredménye technikailag erős, de a végleges beadandó feltételének nem felel meg.**
+> A fő modell ImageNeten előtanított EfficientNet-B0 súlyokkal indult. A következő változatnak véletlen inicializációból kell tanulnia, előtanított törzs vagy külső modell nélkül.
 
-## Eredmény
+## Terminálállapot
 
-| modell | halmaz | pontosság | makró-F1 |
-|---|---|---:|---:|
-| 1. próbálkozás (MobileNetV3-Small, `cards.ipynb`) | teszt | 0,7962 | 0,7856 |
-| Alapmodell: saját, nulláról tanított CNN (9 réteg) | valid | 0,4000 | 0,3410 |
-| **Fő modell: EfficientNet-B0 + saját fej** | valid | 0,9925 | 0,9924 |
-| **Fő modell: EfficientNet-B0 + saját fej** | **teszt** | **0,9849** | **0,9848** |
+```text
+SYSTEM.INPUT.CLASSES      53
+SYSTEM.INPUT.TRAIN        7624
+SYSTEM.INPUT.VALID        265
+SYSTEM.INPUT.TEST         265
+SYSTEM.INPUT.RESOLUTION   224 x 224 RGB
 
-A teszthalmazon 265 képből 4 volt téves besorolás; a makró precision 0,9874, a makró recall 0,9849. Az F1 ≥ 0,85 és az
-F1 ≥ 0,90 követelmény is teljesül. A teszthalmazt csak a legvégén, egyszer használtam; a modell- és beállításválasztás a validációs halmazon történt.
+MODEL.RUN.SELECTED        1
+MODEL.RUN.NAME            EfficientNet-B0 + custom output head
+MODEL.RUN.PRETRAINED      TRUE
 
-## Mi történik a notebookban
+TEST.ACCURACY             0.9849
+TEST.PRECISION.MACRO      0.9874
+TEST.RECALL.MACRO         0.9849
+TEST.F1.MACRO             0.9848
+TEST.MISCLASSIFIED        4 / 265
 
-| lépés | tartalom |
+TARGET.F1.085             PASS
+TARGET.F1.090             PASS
+FINAL_SUBMISSION.STATUS   BLOCKED — TRANSFER LEARNING
+```
+
+## Futtatási napló röviden
+
+A második próbálkozás teljes új notebookot kapott: [`cards_v2.ipynb`](cards_v2.ipynb). A notebook minden kódcellája lefutott, a 40 cella közül 21 kódcellát tartalmazó változat hibás kimenet nélkül, 11 beágyazott ábrával került mentésre.
+
+```text
+[OK] 8154 képet sikerült beolvasni
+[OK] 0 sérült vagy dekódolhatatlan képfájl
+[CUT] 2 azonos kép eltérő címkével
+[CUT] 1 ismétlődő tanítókép
+[OK]  0 tanító-validációs/teszt képazonosság
+[CUT] 89 további, gyanús tanítókép
+[RUN] tisztított tanítóhalmaz: 7532 kép
+```
+
+Az összehasonlító, véletlen súlyokról indított saját CNN validációs eredménye **0,3410 makró-F1** volt. Ez azt mutatta, hogy ennek a rövid futásnak az architektúrája és hossza kevés volt; nem bizonyítja, hogy nulláról nincs lehetőség jobb eredményt elérni.
+
+## Bemeneti terület feltérképezése
+
+```text
+CLASS.COUNT                  53
+CLASS.TRAIN.MIN              108
+CLASS.TRAIN.MEDIAN           142
+CLASS.TRAIN.MAX              181
+VALID.EXAMPLES.PER_CLASS     5
+TEST.EXAMPLES.PER_CLASS      5
+```
+
+Az adatok nem pusztán szabványos kártyaképek. Előfordulnak:
+
+- fejjel lefelé forgatott lapok;
+- kopott, sárgás vagy textúrás hátterek;
+- régi, művészi, díszes és szokatlan dizájnok;
+- különleges perspektívák és részleges takarások;
+- olyan tanítóképek, amelyek a kártya helyett más tárgyat vagy illusztrációt mutatnak.
+
+A notebook ezeket osztályeloszlással, véletlen mintaképekkel és feature-eloszlásokkal térképezi fel.
+
+## Tisztító modul
+
+Két ellenőrzési szint futott.
+
+### Közvetlen fájlellenőrzés
+
+| Ellenőrzés | Módszer | Eredmény |
+|---|---|---:|
+| Képstruktúra | Pillow `verify()` | 0 hibás |
+| Dekódolás | OpenCV `imdecode` | 0 hibás |
+| Méret | minimális oldalméret | 0 túl kicsi |
+| Ellentmondó címke | SHA-256 | 2 kizárás |
+| Ismétlés tanításon belül | SHA-256 | 1 kizárás |
+| Halmazok közötti azonos kép | SHA-256 | 0 |
+
+### Jellista-alapú anomáliafigyelés
+
+Az OpenCV-jellemzőkre illesztett `IsolationForest` és egy rövid tanítás utáni modellbizalom együtt jelölte ki a leggyanúsabb tanítóképeket.
+
+```text
+SUSPECT.CONFIDENT_WRONG       45
+SUSPECT.CV2_AND_UNCERTAIN     46
+SUSPECT.TOTAL                 89
+REMOVED.PERCENT               ~1.2%
+VALIDATION.TOUCHED            NO
+TEST.TOUCHED                  NO
+```
+
+A szűrés statisztikai módszer, nem tökéletes döntőbíró. Vannak olyan felbukkanó képek, amelyek helyes címkéjűek, csak szokatlan stílusúak; a README és a notebook ezt korlátként is feltünteti.
+
+## Képi jellemzők
+
+A CNN-en kívüli, külön kiszámított jelek:
+
+| Jelölés | Tényleges feature |
 |---|---|
-| Sérült / duplikált képek | Pillow `verify()` + OpenCV-dekódolás, méretellenőrzés, SHA-256 alapú duplikátum-, adatszivárgás- és ellentmondásos címke-keresés (3 tanítókép kiesett) |
-| Adatfeltárás | osztályeloszlás, mintaképek, feature-ábrák |
-| Új feature-ök | 7 OpenCV-jellemző (piros/sötét/fehér/színes pixelarány, jel-foltok száma, élsűrűség, élesség); a hálóba külön bemenetként kerülnek |
-| Hibás / megtévesztő képek | OpenCV-feature-ökre épülő `IsolationForest` + a modell magabiztos eltérése a címkétől; 89 tanítókép kiszűrve (a validációs és teszt képeket nem szűrjük) |
-| Normalizálás, augmentáció | ImageNet-normalizálás; forgatás, 180°-os forgatás, nagyítás, eltolás, fény/kontraszt/telítettség, kitakarás; osztálykiegyensúlyozott mintavétel |
-| Alapmodell | saját, nulláról tanított CNN (7 konvolúciós + 2 teljesen kapcsolt réteg), összehasonlításnak |
-| Fő modell | előtanított EfficientNet-B0 törzs + saját konvolúciós fej (Conv 256 és 128 ablakkal), Dense 256, három kimenet (kártya, szín-jel, érték) |
-| Speciális rétegek | BatchNorm, Dropout, reziduális kapcsolat + stochastic depth, Squeeze-and-Excitation, depthwise konvolúció, Global Average Pooling |
-| Tanítás | AdamW, label smoothing, koszinuszos (dinamikus) tanulási ráta felfutással, **korai leállítás** (türelem: 3 epoch), a legjobb súlyok visszatöltése |
-| Kiértékelés | pontosság, precision, recall, F1 (makró és súlyozott), osztályonkénti riport, **tévesztési mátrix**, tanító/valid/teszt összevetés, tanulási görbék |
-| Hibaelemzés | a hibás képek és a **Grad-CAM** hőtérképek, hibatípusok, leggyakoribb tévesztések |
+| `COLOR.RED` | HSV piros pixelek aránya |
+| `INK.DARK` | sötét pixelek aránya |
+| `PAPER.WHITE` | világos, alacsony telítettségű pixelek aránya |
+| `INK.COLOR` | telített, nem piros pixelek aránya |
+| `SYMBOL.COUNT` | jel- és betűméretű komponensek száma |
+| `DETAIL.EDGE` | Canny-élpixel arány |
+| `IMAGE.SHARP` | Laplace-élesség logaritmusa |
 
-## Futtatás
+Ezeket a hagyományos jellemzőket a háló konvolúciós kimenetéhez fűztük hozzá. A `rank` és `suit` címke segédkimenetként is szerepelt, hogy az érték és a szín több képből tanuljon.
 
-Python-környezet: `torch`, `torchvision`, `numpy`, `pandas`, `matplotlib`, `seaborn`, `scikit-learn`, `opencv-python`, `pillow`,
-`ipykernel`. A `Dataset` mappa a notebook mellett legyen. Az ImageNet-súlyok első használatkor letöltődnek (internet kell).
-CPU-n (8 szál) a teljes futás kb. 67 percig tartott. A notebook elején a `QUICK_TEST = True` beállítás egy pár perces gyors próbát
-ad kis adaton (hibakereséshez). A tanítás után a legjobb súlyok a `cards_v2_best.pt` fájlba mentődnek.
+## Csatornák és hálózat
 
-## Konklúzió
+### Kontrollháló
 
-A kulcs az előtanított háló teljes finomhangolása volt: a nulláról tanított CNN ugyanezen az adaton csak 0,34 validációs F1-et ért el
-(alulillesztés), az első próbálkozás részlegesen befagyasztott, kisebb hálója pedig 0,79–0,81-et. Az eredményt feltehetően a teljes finomhangolás mellett a zajos minták kiszűrése, az erős augmentáció (különösen a 180°-os forgatás, mert sok a fejjel lefelé álló lap), a szín-jel és érték segédkimenetek, valamint az OpenCV-feature-ök együtt hozták. Ezek hatását külön (ablációval) nem mértem, ezért pontos hozzájárulásukat nem tudom megadni.
-A tanító, a validációs és a teszt F1 közel azonos (0,988 / 0,992 / 0,985), tehát nincs látható túl- vagy alulillesztés.
-A 4 hiba mind kopott, textúrás vagy díszes hátterű képen történt, ahol a jelek színe és száma nehezen olvasható.
+```text
+[INPUT 224x224]
+      |
+[7 × CONV 3x3] ---> 32 > 64 > 128 > 256 filters
+      |
+[GLOBAL AVERAGE POOL]
+      |
+[DENSE 256]
+      |
+[OUTPUT 53]
+```
 
-**Korlátok:** a validációs és teszt halmazban osztályonként csak 5 kép van, így egyetlen hiba is 0,4 százalékpontot jelent,
-a mért érték bizonytalansága számottevő. A validációs halmazt modellválasztásra használtam, ezért a validációs érték kissé
-optimista. A szűrés nem tökéletes: néhány valódi, szokatlan stílusú lap is kiesett. A bitazonos duplikátumok vizsgálata nem zárja
-ki a közel azonos képekből eredő adatszivárgást.
+A kontrollháló előtanított súlyok nélkül, véletlen inicializációból indult. Speciális elemei a BatchNorm, MaxPool, Dropout és Global Average Pooling. Rövid tanítás után a validációs pontossága 0,4000, a makró-F1 értéke 0,3410 lett.
+
+### Teljesítményhez használt fő háló
+
+```text
+[INPUT + 7 OpenCV feature]
+          |
+[EfficientNet-B0 backbone — PRETRAINED ON IMAGENET]
+          |
+[CUSTOM CONV 1x1: 256] -> [CUSTOM CONV 3x3: 128]
+          |
+[GAP + FEATURE CONCAT]
+          |
+[DENSE 256 + BATCHNORM + SILU]
+          |
+          +--> CARD OUTPUT  53
+          +--> SUIT OUTPUT   5
+          +--> RANK OUTPUT  14
+```
+
+Ez az előtanított törzs miatt **transfer learninges megoldás**. A saját részletek: a két új konvolúciós réteg, a feature-feldolgozás, a Dense réteg és a három kimenet. A teljes notebook más, nulláról tanított architektúrára is tartalmaz alapmodellt, de a kiemelkedő eredményt a főháló adta.
+
+## Tanítási vezérlés
+
+| Paraméter | Beállítás |
+|---|---|
+| Optimalizáló | AdamW |
+| Címkevékonyítás | 0,1 |
+| Fő feladat | 53 kártya |
+| Segédfeladatok | 14 érték, 5 szín-jel |
+| Tanulási ráta | lineáris felfutás, majd koszinuszcsökkentés |
+| Gradiensvágás | 2,0 |
+| Megállás | 3 epoch javulás nélkül |
+| Legjobb állapot | B szakasz, 5. epoch |
+| Teljes futási idő | kb. 67 perc CPU-n |
+
+### Adatbővítés
+
+```text
+ROTATE          +/- 15 fok
+HALF_TURN       50% eséllyel +180 fok
+ZOOM            0.87 ... 1.15
+SHIFT           +/- 8%
+BRIGHTNESS      0.75 ... 1.25
+CONTRAST        0.75 ... 1.25
+SATURATION      0.70 ... 1.30
+RANDOM_ERASE    25% eséllyel, 2 ... 10% terület
+FLIP            DISABLED
+HUE_SHIFT       DISABLED
+```
+
+Az elfordítás itt fontosabb volt az átlagosnál, mert sok tanítóképen fejjel lefelé állt a lap. A tükrözést és a színárnyalat-változtatást nem használtuk, mert azok félreértelmezhetik a kártya betűit és színeit.
+
+## Mérések
+
+```text
+SET              ACCURACY      MACRO F1
+TRAIN SAMPLE     0.9887        0.9883
+VALIDATION       0.9925        0.9924
+TEST             0.9849        0.9848
+
+GAP(TRAIN, TEST)               0.0035
+VISIBLE OVERFIT                NO
+VISIBLE UNDERFIT               NO
+```
+
+A kiértékelés nem áll meg az accuracy-nél. A notebook tartalmazza:
+
+- makró és súlyozott F1-et;
+- precisiont és recallt;
+- osztályonkénti riportot;
+- teljes 53×53-as tévesztési mátrixot;
+- szín-jel és érték szintű mérést;
+- tanító–validációs–teszt összevetést;
+- tanulási görbét és osztályonkénti F1-ábrát.
+
+## Hibakimenet
+
+```text
+ERROR.001  seven of clubs  ->  nine of clubs      TYPE: rank
+ERROR.002  ten of diamonds ->  eight of diamonds  TYPE: rank
+ERROR.003  three of hearts ->  three of diamonds  TYPE: suit
+ERROR.004  two of spades   ->  two of diamonds    TYPE: suit
+
+CONFIDENCE.ERROR.MEAN       0.57
+CONFIDENCE.CORRECT.MEAN     0.91
+```
+
+A hibás képek többnyire kopott vagy textúrás hátterűek. A Grad-CAM képeken jól látszik, hogy a háló bizonyos esetekben a központi jeleket nézi, de a kicsi sarokindexet kevésbé használja. Ezek magyarázó jelek, nem bizonyított ok-okozati elemzések.
+
+## Rendszerkorlátok
+
+```text
+[WARN] VALIDATION / TEST: csak 5 kép osztályonként
+[WARN] 1 hiba kb. 0.4 százalékpontos különbséget jelent
+[WARN] a validáció modellválasztásra használt, ezért kissé optimista lehet
+[WARN] a hash-szűrés nem ismeri fel minden hasonló képet
+[WARN] a szűrés néhány valódi, csak szokatlan stílusú lapot is elhagyhatott
+[BLOCK] TRANSFER LEARNING: a fő modell nem alkalmas végleges megoldásnak
+```
+
+## Direkt gépészeti gyorsítás
+
+A CPU-környezet mellett külön DirectML-es környezet is elkészült:
+
+```powershell
+uv venv .venv-dml310 --python 3.10
+uv pip install --python .\.venv-dml310\Scripts\python.exe -r requirements-directml.txt
+.\.venv-dml310\Scripts\python.exe directml_test.py
+```
+
+Jupyter-kernel:
+
+```powershell
+.\.venv-dml310\Scripts\python.exe -m ipykernel install --user --name cards-directml --display-name "Python 3.10 (Cards DirectML)"
+```
+
+A DirectML-teszt az AMD Radeon RX 6700-en működött. Bizonyos műveletek CPU-visszaesést jelezhetnek, ezért a teljes modell gyorsítását nem állapítható meg csak a kis teszt alapján.
+
+## Helyi fájlnézet
+
+```text
+Cards_Image/
+|-- cards.ipynb
+|-- cards_v2.ipynb
+|-- cards_v2_best.pt
+|-- Dataset/
+|-- directml_test.py
+|-- requirements-directml.txt
+`-- README.md
+```
+
+## Lezárási állapot
+
+```text
+SECOND_RUN.TECHNICAL_RESULT       SUCCESS
+SECOND_RUN.SAVED_OUTPUTS          YES
+SECOND_RUN.TEST_F1                0.9848
+SECOND_RUN.OVERFITTING_SIGNAL     LOW
+SECOND_RUN.TRANSFER_LEARNING      YES
+SECOND_RUN.FINAL_USE              NOT ALLOWED
+
+NEXT.RUN.REQUIREMENT
+  - random initialization
+  - no pretrained backbone
+  - no external pretrained weights
+  - original network definition
+  - longer training
+  - CPU / DirectML benchmark
+```
