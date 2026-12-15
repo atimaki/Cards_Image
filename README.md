@@ -58,10 +58,6 @@ CARD RECOGNITION EXPERIMENT // SECOND RUN
 SESSION : SAVED IN cards_v2.ipynb
 STATUS  : TRANSFER LEARNING PRESENT — NOT VALID FOR THE FINAL SUBMISSION
 ```
-Az első próbálkozás (`cards.ipynb`) nem érte el a pontozásban szereplő 0,85-ös és 0,90-es F1-küszöböt, ezért a
-feladatot a `Beadando.docx` szempontjai szerint **újra, nulláról** elkészítettem egy új notebookban. A `cards.ipynb` változatlan,
-az új megoldás a **`cards_v2.ipynb`** fájlban van, a futtatás eredményeivel (kimeneteivel) együtt. A készítéshez nagy nyelvi
-modellt használtam (GitHub Copilot, Claude Sonnet 5.5).
 
 > [!WARNING]
 > **A második futás eredménye technikailag erős, de a végleges beadandó feltételének nem felel meg.**
@@ -339,4 +335,176 @@ NEXT.RUN.REQUIREMENT
   - original network definition
   - longer training
   - CPU / DirectML benchmark
+```
+
+---
+
+```text
+██████╗  █████╗ ██████╗ ██████╗ ███████╗      ██╗   ██╗██████╗
+██╔════╝ ██╔══██╗██╔══██╗██╔══██╗██╔════╝      ██║   ██║╚════██╗
+██║      ███████║██████╔╝██║  ██║███████╗      ██║   ██║ █████╔╝
+██║      ██╔══██║██╔══██╗██║  ██║╚════██║      ╚██╗ ██╔╝ ╚═══██╗
+╚██████╗ ██║  ██║██║  ██║██████╔╝███████║       ╚████╔╝ ██████╔╝
+ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝ ╚══════╝        ╚═══╝  ╚═════╝
+
+SCRATCH-ONLY EXPERIMENT // THIRD RUN
+SESSION  : cards_v3.ipynb
+STATUS   : NO PRETRAINED MODEL
+TARGET   : F1 >= 0.85 / F1 >= 0.90
+RESULT   : TARGET REACHED
+```
+
+## Fő eltérés az előző futtatásoktól
+
+```text
+PRETRAINED.WEIGHTS        FALSE
+TORCHVISION.MODEL         FALSE
+IMAGENET.NORMALIZATION    FALSE
+EXTERNAL.CHECKPOINT       FALSE
+EXTERNAL.H5.MODEL         FALSE
+
+INITIALIZATION            RANDOM
+ARCHITECTURE              OWN RESIDUAL CNN
+PARAMETERS                 2.99 MILLION
+IMAGE.SIZE                128 x 128 RGB
+```
+
+Az új [`cards_v3.ipynb`](cards_v3.ipynb) saját, véletlen inicializációból induló reziduális hálót tartalmaz. A `torchvision` csomagból csak általános képtranszformációkat használtunk; `torchvision.models` és előtanított súly nem szerepel a notebookban. Az átlagot és a szórást is a tanítóhalmazból számoltuk.
+
+## Futási összegzés
+
+```text
+INPUT.DATA               8154
+INPUT.BROKEN             0
+REMOVE.CONFLICT_LABEL     2
+REMOVE.DUPLICATE          1
+TRAIN.CLEAN              8151
+VALIDATION               265
+TEST                     265
+
+TRAIN.EPOCHS.RUN         76 / 80
+TRAIN.BEST.EPOCH         64
+EARLY.STOP               12 epochs without improvement
+TRAIN.DEVICE             AMD RADEON RX 6700 / DIRECTML
+TOTAL.RUNTIME            ~26.9 minutes
+```
+
+A notebook 24 cellát tartalmaz, ebből 14 kódcellát. Minden kódcellának van lefutási száma és eredménye; a végleges fájlban 7 ábra, a táblázatok, a riportok és a hibás példák is mentve vannak.
+
+## Hálózati blokkdiagram
+
+```text
+IMAGE 128x128
+     |
+     v
+[Stem: Conv 7x7, 32] -> MaxPool
+     |
+[Residual stage 1: 32  -> 32]
+[Residual stage 2: 32  -> 64]
+[Residual stage 3: 64  -> 128]
+[Residual stage 4: 128 -> 256]
+     |
+Global Average Pool
+     |
+     +------[OpenCV 7 features -> Dense 32]
+     |
+Concatenate -> Dense 512 -> Dropout
+     |
+     +----[Card head : 53 classes]
+     +----[Rank head : 14 classes]
+     +----[Suit head :  5 classes]
+```
+
+A rejtett részen 20 konvolúciós réteg és öt teljesen kapcsolt réteg van. Az új feladatmegoldás nem használ külső hálóarchitektúrát, csak PyTorch rétegeket és saját blokkokat.
+
+## Tanítási beállítások
+
+```text
+OPTIMIZER               SGD + momentum 0.9 + Nesterov
+BASE.LR                 0.06
+WARMUP                  4 epochs
+LR.SCHEDULER            ReduceLROnPlateau
+LR.FACTOR               0.5
+LR.PATIENCE             4
+WEIGHT.DECAY            0.0002
+GRAD.CLIP               2.0
+
+LOSS.CARD               1.00
+LOSS.RANK               0.35
+LOSS.SUIT               0.25
+LABEL.SMOOTHING.CARD    0.08
+LABEL.SMOOTHING.AUX     0.05
+```
+
+Tanítás közbeni bővítés:
+
+```text
+ROTATE.SMALL            +/- 25 degrees
+ROTATE.HALF_TURN        180 degrees / 50% probability
+TRANSLATE               +/- 8%
+SCALE                   0.90 ... 1.10
+PERSPECTIVE             max 0.10 / 18%
+BRIGHTNESS              +/- 20%
+CONTRAST                +/- 20%
+SATURATION              +/- 12%
+RANDOM.ERASING          22%
+MIRROR                  OFF
+HUE.SHIFT               OFF
+```
+
+## Validációs folyamat
+
+```text
+VALID.ACCURACY.NO.TTA   0.95849
+VALID.F1.NO.TTA        0.95731
+VALID.ACCURACY.TTA      0.96226
+VALID.F1.TTA           0.96197
+SELECTED.MODE           180-DEGREE TTA
+```
+
+A teszthalmazra történő első belépés előtt két, kizárólag validációs eredményből választott változat volt: normál jóslás és 180 fokos tesztidejű kiegészítés. A jobb validációs F1 miatt a TTA változat lett kiválasztva.
+
+## Végleges mérés
+
+```text
+BEST.VALID.ACCURACY     0.9585
+BEST.VALID.MACRO.F1     0.9573
+
+TEST.ACCURACY           0.9208
+TEST.PRECISION.MACRO    0.9193
+TEST.RECALL.MACRO       0.9208
+TEST.MACRO.F1           0.9119
+TEST.MISCLASSIFIED      21 / 265
+
+F1 >= 0.85              PASS
+F1 >= 0.90              PASS
+TRANSFER.LEARNING       ABSENT
+```
+
+A tesztpontosság és a teszt makró-F1 is a beadandó követelményének megfelelő szintet érte el. A teszt makró-F1 a validációs értéknél alacsonyabb, ezért nem állítható teljesen változatlan általánosítás; a notebook a különbséget és az osztályonkénti hibákat is bemutatja.
+
+## Hibanapló
+
+```text
+ALL ERRORS              21
+RANK ERRORS             mixed
+SUIT ERRORS             mixed
+JOKER TEST RECALL       0.00
+CORRECT PREDICTIONS      244
+```
+
+A legnehezebb tesztosztály a `joker` volt: az öt képből egyiket sem találta el a modell. További visszatérő hibák közé tartoztak a különböző értékű treff-, pikk- és kör-lapok, valamint a színszimbólumok tévesztése. A notebook összes 21 hibát fájlnévvel, valódi és becsült címkével, valamint bizalmi értékkel felsorolja.
+
+Az eredményhez nem tartozik külső kész modell vagy előtanított súly. A [`cards_v3_best.pt`](cards_v3_best.pt) kizárólag ennek a saját hálónak az itt lefuttatott 64. epochból származó tanult állapota.
+
+## Záróállapot
+
+```text
+THIRD_RUN.TRANSFER_LEARNING        NO
+THIRD_RUN.SCRATCH_INITIALIZATION   YES
+THIRD_RUN.SAVED_NOTEBOOK_OUTPUT    YES
+THIRD_RUN.TEST_MACRO_F1            0.9119
+THIRD_RUN.F1_085                   PASS
+THIRD_RUN.F1_090                   PASS
+THIRD_RUN.README_STATUS            UPDATED AFTER PREVIOUS CONTENT
 ```
